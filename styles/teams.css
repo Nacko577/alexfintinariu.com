@@ -1,7 +1,7 @@
 /* Teams Page Styles */
 
 .teams-section {
-  padding: 80px 0;
+  padding: 56px 0 48px;
   background-color: transparent;
 }
 
@@ -53,7 +53,7 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 28px;
-  margin-top: 48px;
+  margin-top: 32px;
   max-width: 1200px;
   margin-left: auto;
   margin-right: auto;
@@ -64,8 +64,10 @@
 /* ============================= */
 
 .team-card {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   padding: 0;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -322,7 +324,7 @@ html:not([data-theme]) .logo-on-dark {
   text-align: center;
   padding: 14px 8px;
   height: 94px;
-  background-color: var(--bg-primary);
+  background-color: var(--glass-inset);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   gap: 4px;
@@ -609,7 +611,7 @@ html:not([data-theme]) .logo-on-dark {
   list-style: none;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  background-color: var(--bg-primary);
+  background-color: var(--glass-inset);
 }
 
 .game-row {
@@ -648,7 +650,7 @@ html:not([data-theme]) .logo-on-dark {
   overflow-x: auto;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  background-color: var(--bg-primary);
+  background-color: var(--glass-inset);
 }
 
 .mini-table {
@@ -755,7 +757,7 @@ td.mini-table-team {
 .win-rate-track {
   width: 100%;
   height: 6px;
-  background-color: var(--bg-primary);
+  background-color: var(--glass-inset);
   border-radius: 999px;
   overflow: hidden;
   border: 1px solid var(--border-color);
@@ -784,7 +786,7 @@ td.mini-table-team {
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  background-color: var(--bg-primary);
+  background-color: var(--glass-inset);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
 }
@@ -942,7 +944,7 @@ td.mini-table-team {
   justify-content: center;
   gap: 6px;
   padding: 8px 16px;
-  background-color: var(--bg-primary);
+  background-color: var(--glass-inset);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   color: var(--text-primary);

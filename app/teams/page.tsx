@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import TeamCard from '@/components/Teams/TeamCard';
+import TeamCard, { isGameToday } from '@/components/Teams/TeamCard';
 import { loadTeam as fetchTeam, TeamData } from '@/lib/teams';
 import { EMPTY_TEAM_DATA } from '@/lib/teamTypes';
 
@@ -139,6 +139,17 @@ export default function TeamsPage() {
     return () => clearInterval(timer);
   }, [liveTeamIds]);
 
+  // Once loaded, bring teams that are playing to the front: live, then game today, then the usual order.
+  const priority = (id: string) => {
+    const d = teams[id];
+    if (d?.liveGame) return 0;
+    if (isGameToday(d?.nextGame ?? null)) return 1;
+    return 2;
+  };
+  const orderedTeams = loading
+    ? teamsConfig
+    : [...teamsConfig].sort((a, b) => priority(a.id) - priority(b.id));
+
   return (
     <>
       <Header />
@@ -147,7 +158,7 @@ export default function TeamsPage() {
           <div className="container">
             <div className="teams-page-header">
               <h1 className="section-title">My Teams</h1>
-              <p className="section-subtitle">Schedules, standings, and latest resultsof all my favorite sports teams!</p>
+              <p className="section-subtitle">Schedules, standings, and latest results of all my favorite sports teams!</p>
             </div>
 
             {teamsConfig.length === 0 ? (
@@ -156,7 +167,7 @@ export default function TeamsPage() {
               </div>
             ) : (
               <div className="teams-grid">
-                {teamsConfig.map((team) => (
+                {orderedTeams.map((team) => (
                   <TeamCard
                     key={team.id}
                     teamId={team.id}

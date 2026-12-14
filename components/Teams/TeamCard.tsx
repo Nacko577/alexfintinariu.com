@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import type { Game, GameResult, MiniTable, TeamData } from '@/lib/teamTypes';
 
@@ -20,6 +20,8 @@ interface TeamCardProps {
   onRefresh?: () => void;
 }
 
+type TabId = 'overview' | 'results' | 'schedule' | 'table';
+
 const RESULT_LABELS: Record<GameResult, string> = { W: 'Win', L: 'Loss', D: 'Draw', T: 'Tie' };
 
 function streakTone(streak: string) {
@@ -38,12 +40,18 @@ function useNow(ms = 30_000) {
   return now;
 }
 
+export function isGameToday(game: Game | null, now = Date.now()) {
+  return !!game && new Date(game.date).toDateString() === new Date(now).toDateString();
+}
+
+function formatTime(game: Game) {
+  return game.timeTbd ? 'TBD' : new Date(game.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 function formatGameDate(game: Game, withTime = true) {
-  const d = new Date(game.date);
-  const date = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const date = new Date(game.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   if (!withTime) return date;
-  if (game.timeTbd) return `${date} · Time TBD`;
-  return `${date} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return `${date} · ${game.timeTbd ? 'Time TBD' : formatTime(game)}`;
 }
 
 function formatCountdown(game: Game, now: number) {
@@ -58,20 +66,28 @@ function formatCountdown(game: Game, now: number) {
   return `in ${mins}m`;
 }
 
-function OpponentLogo({ src }: { src?: string }) {
+// Renders the dark-background variant too when there is one; CSS shows the one matching the theme.
+function TeamLogo({ src, srcDark }: { src?: string; srcDark?: string }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return null;
+  /* eslint-disable @next/next/no-img-element -- remote logos, tiny, no optimization needed */
+  if (!srcDark) {
+    return <img src={src} alt="" className="opp-logo" loading="lazy" onError={() => setFailed(true)} />;
+  }
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- remote logos, tiny, no optimization needed
-    <img src={src} alt="" className="opp-logo" loading="lazy" onError={() => setFailed(true)} />
+    <>
+      <img src={src} alt="" className="opp-logo logo-on-light" loading="lazy" onError={() => setFailed(true)} />
+      <img src={srcDark} alt="" className="opp-logo logo-on-dark" loading="lazy" onError={() => setFailed(true)} />
+    </>
   );
+  /* eslint-enable @next/next/no-img-element */
 }
 
 function Matchup({ game, full = false }: { game: Game; full?: boolean }) {
   return (
     <span className="matchup">
       <span className="matchup-prefix">{game.isHome ? 'vs' : '@'}</span>
-      <OpponentLogo src={game.opponent.logo} />
+      <TeamLogo src={game.opponent.logo} srcDark={game.opponent.logoDark} />
       <span className="matchup-name">{full ? game.opponent.name : game.opponent.shortName}</span>
     </span>
   );
@@ -143,7 +159,7 @@ function StandingsTable({ table }: { table: MiniTable }) {
             <tr key={`${r.rank}-${r.name}`} className={r.isTeam ? 'is-team' : undefined}>
               <td>{r.rank}</td>
               <td className="mini-table-team">
-                <OpponentLogo src={r.logo} />
+                <TeamLogo src={r.logo} srcDark={r.logoDark} />
                 <span>{r.name}</span>
               </td>
               {r.values.map((v, i) => (
@@ -157,58 +173,32 @@ function StandingsTable({ table }: { table: MiniTable }) {
   );
 }
 
-function TeamDetails({ data }: { data: TeamData }) {
+function GameList({ games, kind }: { games: Game[]; kind: 'results' | 'schedule' }) {
   return (
-    <div className="team-details">
-      {data.recentGames.length > 0 && (
-        <div className="details-block">
-          <h3 className="details-heading">Recent results</h3>
-          <ul className="game-list">
-            {data.recentGames.map((g) => (
-              <li key={g.id} className="game-row">
-                <span className="game-row-date">{formatGameDate(g, false)}</span>
-                <Matchup game={g} />
-                <span className="game-row-end">
-                  {g.result && <ResultChip result={g.result} />}
-                  <Score game={g} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {data.upcomingGames.length > 0 && (
-        <div className="details-block">
-          <h3 className="details-heading">Upcoming</h3>
-          <ul className="game-list">
-            {data.upcomingGames.map((g) => (
-              <li key={g.id} className="game-row">
-                <span className="game-row-date">{formatGameDate(g, false)}</span>
-                <Matchup game={g} />
-                <span className="game-row-end game-row-time">
-                  {g.timeTbd ? 'TBD' : new Date(g.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {data.table && (
-        <div className="details-block">
-          <h3 className="details-heading">Standings</h3>
-          <StandingsTable table={data.table} />
-        </div>
-      )}
-    </div>
+    <ul className="game-list">
+      {games.map((g) => (
+        <li key={g.id} className="game-row">
+          <span className="game-row-date">{formatGameDate(g, false)}</span>
+          <Matchup game={g} />
+          {kind === 'results' ? (
+            <span className="game-row-end">
+              {g.result && <ResultChip result={g.result} />}
+              <Score game={g} />
+            </span>
+          ) : (
+            <span className="game-row-end game-row-time">{formatTime(g)}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export default function TeamCard({ teamId, name, league, leagueSub, icon, data, loading, error, onRetry, onRefresh }: TeamCardProps) {
   const [refreshing, setRefreshing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const detailsId = useId();
+  const [tab, setTab] = useState<TabId>('overview');
+  const tabsId = useId();
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const now = useNow();
   const hasError = error?.hasError && !loading;
   const busy = loading || refreshing;
@@ -224,7 +214,31 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
   // Determine if this team uses points (soccer) or streak (US sports)
   const showPoints = teamId === 'manchester-united';
   const { lastGame, liveGame, nextGame } = data;
-  const hasDetails = data.recentGames.length > 0 || data.upcomingGames.length > 0 || !!data.table;
+  const gameDay = !liveGame && isGameToday(nextGame, now);
+
+  // Only offer tabs that have something to show.
+  const tabs: { id: TabId; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    ...(data.recentGames.length ? [{ id: 'results' as const, label: 'Results' }] : []),
+    ...(data.upcomingGames.length ? [{ id: 'schedule' as const, label: 'Schedule' }] : []),
+    ...(data.table ? [{ id: 'table' as const, label: 'Table' }] : []),
+  ];
+  const activeTab: TabId = busy || !tabs.some((t) => t.id === tab) ? 'overview' : tab;
+
+  // Arrow keys move between tabs (WAI-ARIA tabs pattern).
+  const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const i = tabs.findIndex((t) => t.id === activeTab);
+    const next =
+      e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length]
+      : e.key === 'ArrowLeft' ? tabs[(i - 1 + tabs.length) % tabs.length]
+      : e.key === 'Home' ? tabs[0]
+      : e.key === 'End' ? tabs[tabs.length - 1]
+      : null;
+    if (!next) return;
+    e.preventDefault();
+    setTab(next.id);
+    tabRefs.current[next.id]?.focus();
+  };
 
   const statValue = (value: string | undefined, className = '') =>
     loading ? (
@@ -275,7 +289,8 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
                   </>
                 )}
                 {liveGame && <span className="status-pill live">Live</span>}
-                {!liveGame && data.offseason && <span className="status-pill">Offseason</span>}
+                {gameDay && <span className="status-pill game-day">Game day</span>}
+                {!liveGame && !gameDay && data.offseason && <span className="status-pill">Offseason</span>}
               </p>
             </>
           )}
@@ -367,86 +382,102 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
         )}
       </div>
 
-      {/* Results */}
-      <div className="team-results">
-        {!busy && liveGame && (
-          <div className="result-item live">
-            <div className="result-icon live-icon"><span className="live-dot" /></div>
-            <div className="result-content">
-              <span className="result-label">LIVE · {liveGame.detail}</span>
-              <span className="result-value game-line">
-                <Matchup game={liveGame} full />
-                <Score game={liveGame} />
-              </span>
+      {/* Tabs */}
+      {!busy && tabs.length > 1 && (
+        <div className="team-tabs" role="tablist" aria-label={`${name} details`}>
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              ref={(el) => { tabRefs.current[t.id] = el; }}
+              id={`${tabsId}-tab-${t.id}`}
+              role="tab"
+              aria-selected={activeTab === t.id}
+              aria-controls={`${tabsId}-panel`}
+              tabIndex={activeTab === t.id ? 0 : -1}
+              className={`team-tab ${activeTab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+              onKeyDown={onTabKeyDown}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div
+        className="team-panel"
+        id={`${tabsId}-panel`}
+        role={!busy && tabs.length > 1 ? 'tabpanel' : undefined}
+        aria-labelledby={!busy && tabs.length > 1 ? `${tabsId}-tab-${activeTab}` : undefined}
+      >
+        {activeTab === 'overview' && (
+          <div className="team-results">
+            {!busy && liveGame && (
+              <div className="result-item live">
+                <div className="result-icon live-icon"><span className="live-dot" /></div>
+                <div className="result-content">
+                  <span className="result-label">LIVE · {liveGame.detail}</span>
+                  <span className="result-value game-line">
+                    <Matchup game={liveGame} full />
+                    <Score game={liveGame} />
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="result-item">
+              <div className="result-icon"><TrophyIcon /></div>
+              <div className="result-content">
+                <span className="result-label">LAST RESULT</span>
+                {loading ? (
+                  <div className="skeleton skeleton-result"></div>
+                ) : refreshing ? (
+                  <span className="result-value updating">Updating...</span>
+                ) : lastGame ? (
+                  <>
+                    <span className="result-value game-line">
+                      <Matchup game={lastGame} full />
+                      <span className="game-line-end">
+                        {lastGame.result && <ResultChip result={lastGame.result} />}
+                        <Score game={lastGame} />
+                      </span>
+                    </span>
+                    <span className="result-sub">{formatGameDate(lastGame, false)}</span>
+                  </>
+                ) : (
+                  <span className="result-value">{hasError ? 'Unable to load' : 'No recent result'}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="result-item">
+              <div className="result-icon"><CalendarIcon /></div>
+              <div className="result-content">
+                <span className="result-label">{data.offseason && nextGame ? 'SEASON OPENER' : 'NEXT GAME'}</span>
+                {loading ? (
+                  <div className="skeleton skeleton-result"></div>
+                ) : refreshing ? (
+                  <span className="result-value updating">Updating...</span>
+                ) : nextGame ? (
+                  <>
+                    <span className="result-value game-line">
+                      <Matchup game={nextGame} full />
+                      <span className="countdown-pill">{formatCountdown(nextGame, now)}</span>
+                    </span>
+                    <span className="result-sub">{formatGameDate(nextGame)}</span>
+                  </>
+                ) : (
+                  <span className="result-value">{hasError ? 'Unable to load' : 'No upcoming game'}</span>
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        <div className="result-item">
-          <div className="result-icon"><TrophyIcon /></div>
-          <div className="result-content">
-            <span className="result-label">LAST RESULT</span>
-            {loading ? (
-              <div className="skeleton skeleton-result"></div>
-            ) : refreshing ? (
-              <span className="result-value updating">Updating...</span>
-            ) : lastGame ? (
-              <>
-                <span className="result-value game-line">
-                  <Matchup game={lastGame} full />
-                  <span className="game-line-end">
-                    {lastGame.result && <ResultChip result={lastGame.result} />}
-                    <Score game={lastGame} />
-                  </span>
-                </span>
-                <span className="result-sub">{formatGameDate(lastGame, false)}</span>
-              </>
-            ) : (
-              <span className="result-value">{hasError ? 'Unable to load' : 'No recent result'}</span>
-            )}
-          </div>
-        </div>
-
-        <div className="result-item">
-          <div className="result-icon"><CalendarIcon /></div>
-          <div className="result-content">
-            <span className="result-label">{data.offseason && nextGame ? 'SEASON OPENER' : 'NEXT GAME'}</span>
-            {loading ? (
-              <div className="skeleton skeleton-result"></div>
-            ) : refreshing ? (
-              <span className="result-value updating">Updating...</span>
-            ) : nextGame ? (
-              <>
-                <span className="result-value game-line">
-                  <Matchup game={nextGame} full />
-                  <span className="countdown-pill">{formatCountdown(nextGame, now)}</span>
-                </span>
-                <span className="result-sub">{formatGameDate(nextGame)}</span>
-              </>
-            ) : (
-              <span className="result-value">{hasError ? 'Unable to load' : 'No upcoming game'}</span>
-            )}
-          </div>
-        </div>
+        {activeTab === 'results' && <GameList games={data.recentGames} kind="results" />}
+        {activeTab === 'schedule' && <GameList games={data.upcomingGames} kind="schedule" />}
+        {activeTab === 'table' && data.table && <StandingsTable table={data.table} />}
       </div>
-
-      {/* Expandable details */}
-      {!busy && hasDetails && (
-        <>
-          <button
-            className="details-toggle"
-            onClick={() => setExpanded((e) => !e)}
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-          >
-            {expanded ? 'Hide details' : 'Results, schedule & standings'}
-            <span className={`details-chevron ${expanded ? 'open' : ''}`} aria-hidden="true">▾</span>
-          </button>
-          <div id={detailsId} hidden={!expanded}>
-            {expanded && <TeamDetails data={data} />}
-          </div>
-        </>
-      )}
 
       {/* Error State */}
       {hasError && (

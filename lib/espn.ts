@@ -70,8 +70,13 @@ function statNumber(entry: any, name: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function teamLogo(team: any): string | undefined {
-  return team?.logos?.[0]?.href ?? team?.logo ?? undefined;
+// Schedule/standings give a `logos` array (default + dark variants); scoreboard gives a single `logo`.
+function teamLogos(team: any): { logo?: string; logoDark?: string } {
+  const logos: any[] = team?.logos ?? [];
+  const isDark = (l: any) => (l?.rel ?? []).includes('dark');
+  const logo = logos.find((l) => !isDark(l))?.href ?? team?.logo ?? undefined;
+  const logoDark = logos.find(isDark)?.href ?? undefined;
+  return { logo, logoDark };
 }
 
 function toGame(ev: any, abbr: string): Game | null {
@@ -104,7 +109,7 @@ function toGame(ev: any, abbr: string): Game | null {
     opponent: {
       name: them.team?.displayName ?? 'TBD',
       shortName: them.team?.shortDisplayName ?? them.team?.displayName ?? 'TBD',
-      logo: teamLogo(them.team),
+      ...teamLogos(them.team),
     },
     teamScore,
     opponentScore,
@@ -112,6 +117,8 @@ function toGame(ev: any, abbr: string): Game | null {
   };
 }
 
+// Not cached per-request: MLB schedules are 2-4 MB, over Next's 2 MB data-cache limit.
+// The route caches the (small) final TeamData instead.
 async function getJson(url: string) {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`ESPN ${res.status} for ${url.replace(/^https:\/\/[^/]+/, '')}`);
@@ -223,7 +230,7 @@ export async function getEspnTeam(cfg: EspnTeamConfig): Promise<TeamData> {
     const rows = sorted.map((e, i) => ({
       rank: i + 1,
       name: e?.team?.shortDisplayName ?? e?.team?.displayName ?? '',
-      logo: teamLogo(e?.team),
+      ...teamLogos(e?.team),
       isTeam: e?.team?.abbreviation === cfg.abbr,
       values: cfg.tableStats.map((s) => statValue(e, s.stat) ?? '-'),
     }));

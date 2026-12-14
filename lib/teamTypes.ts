@@ -6,6 +6,7 @@ export interface Opponent {
   name: string;
   shortName: string;
   logo?: string;
+  logoDark?: string; // variant for dark backgrounds, when the source has one
 }
 
 export interface Game {
@@ -25,6 +26,7 @@ export interface TableRow {
   rank: number;
   name: string;
   logo?: string;
+  logoDark?: string;
   isTeam: boolean;
   values: string[]; // one per MiniTable column
 }
@@ -89,7 +91,7 @@ export function summarizeGames(games: Game[], now = Date.now()) {
     liveGame,
     nextGame,
     recentGames: past.slice(0, 5),
-    upcomingGames: upcoming.slice(0, 3),
+    upcomingGames: upcoming.slice(0, 5),
     form: past.slice(0, 5).map((g) => g.result!).reverse(),
     offseason,
   };

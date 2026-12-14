@@ -71,10 +71,14 @@ export async function getManUtd(apiKey: string): Promise<TeamData> {
   const headers = { 'X-Auth-Token': apiKey };
 
   const [matchesRes, standingsRes] = await Promise.all([
+    // The route caches the final result for 30s, which keeps us under the free tier's 10 requests/minute.
     fetch(`${BASE}/teams/${MAN_UTD_ID}/matches?competitions=PL&season=${season}&limit=38`, { headers, cache: 'no-store' }),
     fetch(`${BASE}/competitions/PL/standings?season=${season}`, { headers, cache: 'no-store' }),
   ]);
 
+  if (matchesRes.status === 429) {
+    throw new Error('football-data.org rate limit reached. Try again in a minute.');
+  }
   if (!matchesRes.ok) {
     throw new Error(`Matches API error: ${matchesRes.status} - ${await matchesRes.text()}`);
   }

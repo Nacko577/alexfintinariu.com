@@ -53,6 +53,7 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 28px;
+  align-items: start; /* expanding one card shouldn't stretch its neighbour */
   margin-top: 48px;
   max-width: 1200px;
   margin-left: auto;
@@ -345,30 +346,351 @@
   animation: pulse-update 1.5s ease-in-out infinite;
 }
 
-/* Trend colors */
-.trend-value {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-
-.trend-value.trend-up {
+/* Good / bad / neutral tones (streak, differential) */
+.tone-positive {
   color: #22c55e;
 }
 
-.trend-value.trend-down {
+.tone-negative {
   color: #ef4444;
 }
 
-.trend-value.trend-neutral {
+.tone-neutral {
   color: var(--text-muted);
 }
 
-.trend-arrow {
+/* ============================= */
+/* Recent Form                   */
+/* ============================= */
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 28px 0;
+}
+
+.form-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.form-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 0.68rem;
   font-weight: 700;
-  font-size: 1.1rem;
-  line-height: 1;
+  color: #fff;
+  background-color: var(--text-muted);
+}
+
+/* Result colors, shared by form dots and result chips */
+.form-W {
+  background-color: #22c55e;
+}
+
+.form-L {
+  background-color: #ef4444;
+}
+
+.form-D,
+.form-T {
+  background-color: var(--text-muted);
+}
+
+.form-empty {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* ============================= */
+/* Status pills (Live/Offseason) */
+/* ============================= */
+
+.status-pill {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+}
+
+.status-pill.live {
+  color: #fff;
+  background-color: #ef4444;
+  border-color: #ef4444;
+  animation: pulse-update 1.5s ease-in-out infinite;
+}
+
+/* ============================= */
+/* Game lines (last/live/next)   */
+/* ============================= */
+
+.game-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.game-line-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.matchup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.matchup-prefix {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.matchup-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opp-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.game-score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.result-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.result-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.countdown-pill {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  /* Neutral text so dark team colors (Ravens purple) stay readable */
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--team-color, var(--accent-primary)) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--team-color, var(--accent-primary)) 45%, transparent);
+}
+
+.result-item.live {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.result-icon.live-icon {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background-color: #ef4444;
+  animation: pulse-update 1.2s ease-in-out infinite;
+}
+
+/* ============================= */
+/* Expandable Details            */
+/* ============================= */
+
+.details-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 56px);
+  margin: -12px 28px 24px;
+  padding: 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: color 200ms ease, border-color 200ms ease;
+}
+
+.details-toggle:hover {
+  color: var(--team-color, var(--accent-primary));
+  border-color: var(--team-color, var(--accent-primary));
+}
+
+.details-chevron {
+  transition: transform 200ms ease;
+}
+
+.details-chevron.open {
+  transform: rotate(180deg);
+}
+
+.team-details {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0 28px 28px;
+}
+
+.details-heading {
+  margin: 0 0 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+.game-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-primary);
+}
+
+.game-row {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.game-row + .game-row {
+  border-top: 1px solid var(--border-color);
+}
+
+.game-row-date {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.game-row-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-row-time {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.mini-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-primary);
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.mini-table caption {
+  padding: 8px 14px 0;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mini-table th,
+.mini-table td {
+  padding: 7px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mini-table th {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.mini-table th:first-child,
+.mini-table td:first-child {
+  padding-left: 14px;
+  text-align: left;
+  width: 28px;
+  color: var(--text-muted);
+}
+
+.mini-table-team {
+  text-align: left !important;
+  width: 100%;
+}
+
+td.mini-table-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.mini-table td:last-child,
+.mini-table th:last-child {
+  padding-right: 14px;
+}
+
+.mini-table tbody tr {
+  border-top: 1px solid var(--border-color);
+}
+
+.mini-table tr.is-team {
+  background: color-mix(in srgb, var(--team-color, var(--accent-primary)) 14%, transparent);
+}
+
+.mini-table tr.is-team td {
+  font-weight: 700;
 }
 
 /* ============================= */
@@ -539,6 +861,12 @@
   height: 16px;
 }
 
+.skeleton-form {
+  width: 144px;
+  height: 24px;
+  border-radius: 999px;
+}
+
 .skeleton-winrate-bar {
   width: 100%;
   height: 100%;
@@ -679,8 +1007,23 @@
     font-size: 0.95rem;
   }
 
-  .win-rate-section {
+  .win-rate-section,
+  .form-section {
     padding: 16px 20px 0;
+  }
+
+  .details-toggle {
+    width: calc(100% - 40px);
+    margin: -8px 20px 20px;
+  }
+
+  .team-details {
+    padding: 0 20px 20px;
+  }
+
+  .game-row {
+    grid-template-columns: 76px 1fr auto;
+    padding: 9px 12px;
   }
 
   .team-results {

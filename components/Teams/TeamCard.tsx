@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Image from 'next/image';
+import type { Game, GameResult, MiniTable, TeamData } from '@/lib/teamTypes';
 
 interface TeamCardProps {
   teamId: string;
@@ -9,15 +10,7 @@ interface TeamCardProps {
   league: string;
   leagueSub?: string;
   icon: string;
-  data: {
-    record: string;
-    standing: string;
-    lastResult: string;
-    nextFixture: string;
-    points?: string;
-    winRate?: number;
-    trend?: 'up' | 'down' | 'neutral';
-  };
+  data: TeamData;
   loading?: boolean;
   error?: {
     hasError: boolean;
@@ -27,20 +20,78 @@ interface TeamCardProps {
   onRefresh?: () => void;
 }
 
-function getTrendArrow(trend: 'up' | 'down' | 'neutral') {
-  switch (trend) {
-    case 'up': return '↗';
-    case 'down': return '↘';
-    case 'neutral': return '—';
-  }
+const RESULT_LABELS: Record<GameResult, string> = { W: 'Win', L: 'Loss', D: 'Draw', T: 'Tie' };
+
+function streakTone(streak: string) {
+  if (streak.startsWith('W')) return 'positive';
+  if (streak.startsWith('L')) return 'negative';
+  return 'neutral';
 }
 
-function getTrendLabel(trend: 'up' | 'down' | 'neutral') {
-  switch (trend) {
-    case 'up': return 'Up';
-    case 'down': return 'Down';
-    case 'neutral': return 'Neutral';
-  }
+// Re-renders every `ms` so countdowns stay current.
+function useNow(ms = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+function formatGameDate(game: Game, withTime = true) {
+  const d = new Date(game.date);
+  const date = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (!withTime) return date;
+  if (game.timeTbd) return `${date} · Time TBD`;
+  return `${date} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+function formatCountdown(game: Game, now: number) {
+  const ms = Date.parse(game.date) - now;
+  if (ms <= 0) return 'Starting soon';
+  const mins = Math.floor(ms / 60_000);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  if (game.timeTbd || days >= 7) return `in ${Math.max(days, 1)}d`;
+  if (days > 0) return `in ${days}d ${hours}h`;
+  if (hours > 0) return `in ${hours}h ${mins % 60}m`;
+  return `in ${mins}m`;
+}
+
+function OpponentLogo({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- remote logos, tiny, no optimization needed
+    <img src={src} alt="" className="opp-logo" loading="lazy" onError={() => setFailed(true)} />
+  );
+}
+
+function Matchup({ game, full = false }: { game: Game; full?: boolean }) {
+  return (
+    <span className="matchup">
+      <span className="matchup-prefix">{game.isHome ? 'vs' : '@'}</span>
+      <OpponentLogo src={game.opponent.logo} />
+      <span className="matchup-name">{full ? game.opponent.name : game.opponent.shortName}</span>
+    </span>
+  );
+}
+
+function ResultChip({ result }: { result: GameResult }) {
+  return (
+    <span className={`result-chip form-${result}`} title={RESULT_LABELS[result]}>
+      {result}
+    </span>
+  );
+}
+
+function Score({ game }: { game: Game }) {
+  if (game.teamScore == null || game.opponentScore == null) return null;
+  return (
+    <span className="game-score">
+      {game.teamScore}–{game.opponentScore}
+    </span>
+  );
 }
 
 function TrophyIcon() {
@@ -73,9 +124,94 @@ function CalendarIcon() {
   );
 }
 
+function StandingsTable({ table }: { table: MiniTable }) {
+  return (
+    <div className="mini-table-wrap">
+      <table className="mini-table">
+        <caption>{table.title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col" className="mini-table-team">Team</th>
+            {table.columns.map((c) => (
+              <th scope="col" key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r) => (
+            <tr key={`${r.rank}-${r.name}`} className={r.isTeam ? 'is-team' : undefined}>
+              <td>{r.rank}</td>
+              <td className="mini-table-team">
+                <OpponentLogo src={r.logo} />
+                <span>{r.name}</span>
+              </td>
+              {r.values.map((v, i) => (
+                <td key={i}>{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function TeamDetails({ data }: { data: TeamData }) {
+  return (
+    <div className="team-details">
+      {data.recentGames.length > 0 && (
+        <div className="details-block">
+          <h3 className="details-heading">Recent results</h3>
+          <ul className="game-list">
+            {data.recentGames.map((g) => (
+              <li key={g.id} className="game-row">
+                <span className="game-row-date">{formatGameDate(g, false)}</span>
+                <Matchup game={g} />
+                <span className="game-row-end">
+                  {g.result && <ResultChip result={g.result} />}
+                  <Score game={g} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {data.upcomingGames.length > 0 && (
+        <div className="details-block">
+          <h3 className="details-heading">Upcoming</h3>
+          <ul className="game-list">
+            {data.upcomingGames.map((g) => (
+              <li key={g.id} className="game-row">
+                <span className="game-row-date">{formatGameDate(g, false)}</span>
+                <Matchup game={g} />
+                <span className="game-row-end game-row-time">
+                  {g.timeTbd ? 'TBD' : new Date(g.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {data.table && (
+        <div className="details-block">
+          <h3 className="details-heading">Standings</h3>
+          <StandingsTable table={data.table} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TeamCard({ teamId, name, league, leagueSub, icon, data, loading, error, onRetry, onRefresh }: TeamCardProps) {
   const [refreshing, setRefreshing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const now = useNow();
   const hasError = error?.hasError && !loading;
+  const busy = loading || refreshing;
 
   const handleRefresh = async () => {
     if (onRefresh) {
@@ -85,8 +221,19 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
     }
   };
 
-  // Determine if this team uses points (soccer) or trend (US sports)
+  // Determine if this team uses points (soccer) or streak (US sports)
   const showPoints = teamId === 'manchester-united';
+  const { lastGame, liveGame, nextGame } = data;
+  const hasDetails = data.recentGames.length > 0 || data.upcomingGames.length > 0 || !!data.table;
+
+  const statValue = (value: string | undefined, className = '') =>
+    loading ? (
+      <div className="skeleton skeleton-stat"></div>
+    ) : refreshing ? (
+      <span className="stat-value updating">Updating...</span>
+    ) : (
+      <span className={`stat-value ${className}`}>{value || 'N/A'}</span>
+    );
 
   return (
     <div className={`team-card ${loading ? 'loading' : ''} ${hasError ? 'has-error' : ''} ${refreshing ? 'refreshing' : ''}`} data-team={teamId}>
@@ -127,6 +274,8 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
                     {leagueSub}
                   </>
                 )}
+                {liveGame && <span className="status-pill live">Live</span>}
+                {!liveGame && data.offseason && <span className="status-pill">Offseason</span>}
               </p>
             </>
           )}
@@ -155,51 +304,23 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
       <div className="team-stats">
         <div className="stat-item">
           <span className="stat-label">Record</span>
-          {loading ? (
-            <div className="skeleton skeleton-stat"></div>
-          ) : refreshing ? (
-            <span className="stat-value updating">Updating...</span>
-          ) : (
-            <span className="stat-value">{data.record || 'N/A'}</span>
-          )}
+          {statValue(data.record)}
         </div>
         <div className="stat-item">
           <span className="stat-label">Standing</span>
-          {loading ? (
-            <div className="skeleton skeleton-stat"></div>
-          ) : refreshing ? (
-            <span className="stat-value updating">Updating...</span>
-          ) : (
-            <span className="stat-value">{data.standing || 'N/A'}</span>
-          )}
+          {statValue(data.standing)}
         </div>
 
-        {/* Points for soccer, Trend for US sports */}
+        {/* Points for soccer, Streak for US sports */}
         {showPoints ? (
           <div className="stat-item">
             <span className="stat-label">Points</span>
-            {loading ? (
-              <div className="skeleton skeleton-stat"></div>
-            ) : refreshing ? (
-              <span className="stat-value updating">Updating...</span>
-            ) : (
-              <span className="stat-value">{data.points ?? 'N/A'}</span>
-            )}
+            {statValue(data.points)}
           </div>
         ) : (
           <div className="stat-item">
-            <span className="stat-label">Trend</span>
-            {loading ? (
-              <div className="skeleton skeleton-stat"></div>
-            ) : refreshing ? (
-              <span className="stat-value updating">Updating...</span>
-            ) : data.trend ? (
-              <span className={`stat-value trend-value trend-${data.trend}`}>
-                <span className="trend-arrow">{getTrendArrow(data.trend)}</span> {getTrendLabel(data.trend)}
-              </span>
-            ) : (
-              <span className="stat-value">N/A</span>
-            )}
+            <span className="stat-label">Streak</span>
+            {statValue(data.streak, data.streak ? `tone-${streakTone(data.streak)}` : '')}
           </div>
         )}
       </div>
@@ -217,7 +338,7 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
           )}
         </div>
         <div className="win-rate-track">
-          {loading || refreshing ? (
+          {busy ? (
             <div className="skeleton skeleton-winrate-bar"></div>
           ) : (
             <div
@@ -228,8 +349,39 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
         </div>
       </div>
 
+      {/* Recent form */}
+      <div className="form-section">
+        <span className="win-rate-label">LAST 5</span>
+        {busy ? (
+          <div className="skeleton skeleton-form"></div>
+        ) : data.form.length > 0 ? (
+          <ol className="form-dots" aria-label="Last five results, oldest to newest">
+            {data.form.map((r, i) => (
+              <li key={i} className={`form-dot form-${r}`} title={RESULT_LABELS[r]}>
+                {r}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <span className="form-empty">No games yet</span>
+        )}
+      </div>
+
       {/* Results */}
       <div className="team-results">
+        {!busy && liveGame && (
+          <div className="result-item live">
+            <div className="result-icon live-icon"><span className="live-dot" /></div>
+            <div className="result-content">
+              <span className="result-label">LIVE · {liveGame.detail}</span>
+              <span className="result-value game-line">
+                <Matchup game={liveGame} full />
+                <Score game={liveGame} />
+              </span>
+            </div>
+          </div>
+        )}
+
         <div className="result-item">
           <div className="result-icon"><TrophyIcon /></div>
           <div className="result-content">
@@ -238,25 +390,63 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
               <div className="skeleton skeleton-result"></div>
             ) : refreshing ? (
               <span className="result-value updating">Updating...</span>
+            ) : lastGame ? (
+              <>
+                <span className="result-value game-line">
+                  <Matchup game={lastGame} full />
+                  <span className="game-line-end">
+                    {lastGame.result && <ResultChip result={lastGame.result} />}
+                    <Score game={lastGame} />
+                  </span>
+                </span>
+                <span className="result-sub">{formatGameDate(lastGame, false)}</span>
+              </>
             ) : (
-              <span className="result-value">{data.lastResult || 'N/A'}</span>
+              <span className="result-value">{hasError ? 'Unable to load' : 'No recent result'}</span>
             )}
           </div>
         </div>
+
         <div className="result-item">
           <div className="result-icon"><CalendarIcon /></div>
           <div className="result-content">
-            <span className="result-label">NEXT GAME</span>
+            <span className="result-label">{data.offseason && nextGame ? 'SEASON OPENER' : 'NEXT GAME'}</span>
             {loading ? (
               <div className="skeleton skeleton-result"></div>
             ) : refreshing ? (
               <span className="result-value updating">Updating...</span>
+            ) : nextGame ? (
+              <>
+                <span className="result-value game-line">
+                  <Matchup game={nextGame} full />
+                  <span className="countdown-pill">{formatCountdown(nextGame, now)}</span>
+                </span>
+                <span className="result-sub">{formatGameDate(nextGame)}</span>
+              </>
             ) : (
-              <span className="result-value">{data.nextFixture || 'N/A'}</span>
+              <span className="result-value">{hasError ? 'Unable to load' : 'No upcoming game'}</span>
             )}
           </div>
         </div>
       </div>
+
+      {/* Expandable details */}
+      {!busy && hasDetails && (
+        <>
+          <button
+            className="details-toggle"
+            onClick={() => setExpanded((e) => !e)}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+          >
+            {expanded ? 'Hide details' : 'Results, schedule & standings'}
+            <span className={`details-chevron ${expanded ? 'open' : ''}`} aria-hidden="true">▾</span>
+          </button>
+          <div id={detailsId} hidden={!expanded}>
+            {expanded && <TeamDetails data={data} />}
+          </div>
+        </>
+      )}
 
       {/* Error State */}
       {hasError && (

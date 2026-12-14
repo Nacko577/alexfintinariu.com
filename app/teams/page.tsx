@@ -4,13 +4,10 @@ import { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import TeamCard from '@/components/Teams/TeamCard';
-import {
-  loadManchesterUnited,
-  loadBaltimoreOrioles,
-  loadBaltimoreRavens,
-  loadLakers,
-  TeamData,
-} from '@/lib/teams';
+import { loadTeam as fetchTeam, TeamData } from '@/lib/teams';
+import { EMPTY_TEAM_DATA } from '@/lib/teamTypes';
+
+const LIVE_REFRESH_MS = 60_000;
 
 const teamsConfig = [
     {
@@ -19,7 +16,7 @@ const teamsConfig = [
       league: 'Premier League',
       leagueSub: 'England',
       icon: '/united.png',
-      loader: loadManchesterUnited,
+      route: 'manutd',
     },
     {
       id: 'baltimore-orioles',
@@ -27,7 +24,7 @@ const teamsConfig = [
       league: 'MLB',
       leagueSub: 'AL East',
       icon: '/orioles.png',
-      loader: loadBaltimoreOrioles,
+      route: 'orioles',
     },
     {
       id: 'baltimore-ravens',
@@ -35,7 +32,7 @@ const teamsConfig = [
       league: 'NFL',
       leagueSub: 'AFC North',
       icon: '/ravens.png',
-      loader: loadBaltimoreRavens,
+      route: 'ravens',
     },
     {
       id: 'la-lakers',
@@ -43,7 +40,7 @@ const teamsConfig = [
       league: 'NBA',
       leagueSub: 'Western Conference',
       icon: '/lakers.png',
-      loader: loadLakers,
+      route: 'lakers',
     },
 ];
 
@@ -59,7 +56,7 @@ export default function TeamsPage() {
 
   const loadTeam = async (team: typeof teamsConfig[0], updateProgress: (increment: number) => void) => {
     try {
-      const data = await team.loader();
+      const data = await fetchTeam(team.route);
       setTeams(prev => ({ ...prev, [team.id]: data }));
       setErrors(prev => ({ ...prev, [team.id]: { hasError: false } }));
       updateProgress(1);
@@ -73,15 +70,7 @@ export default function TeamsPage() {
           message: error?.message || 'Failed to load data',
         },
       }));
-      setTeams(prev => ({
-        ...prev,
-        [team.id]: {
-          record: 'N/A',
-          standing: 'N/A',
-          lastResult: 'Unable to load',
-          nextFixture: 'Unable to load',
-        },
-      }));
+      setTeams(prev => ({ ...prev, [team.id]: EMPTY_TEAM_DATA }));
       updateProgress(1);
       return false;
     }
@@ -112,7 +101,7 @@ export default function TeamsPage() {
     try {
       // Add minimum delay to show "Updating..." state
       const [data] = await Promise.all([
-        team.loader(),
+        fetchTeam(team.route),
         new Promise(resolve => setTimeout(resolve, 800)) // Minimum 800ms delay
       ]);
       
@@ -134,6 +123,22 @@ export default function TeamsPage() {
     loadTeams();
   }, []);
 
+  // While any team has a game in progress, quietly re-fetch it every minute.
+  const liveTeamIds = teamsConfig.filter(t => teams[t.id]?.liveGame).map(t => t.id).join(',');
+  useEffect(() => {
+    if (!liveTeamIds) return;
+    const timer = setInterval(() => {
+      for (const id of liveTeamIds.split(',')) {
+        const team = teamsConfig.find(t => t.id === id);
+        if (!team) continue;
+        fetchTeam(team.route)
+          .then(data => setTeams(prev => ({ ...prev, [id]: data })))
+          .catch(err => console.warn(`Live refresh failed for ${team.name}:`, err));
+      }
+    }, LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [liveTeamIds]);
+
   return (
     <>
       <Header />
@@ -142,7 +147,7 @@ export default function TeamsPage() {
           <div className="container">
             <div className="teams-page-header">
               <h1 className="section-title">My Teams</h1>
-              <p className="section-subtitle">Schedules, standings, and latest results across all your favorite sports</p>
+              <p className="section-subtitle">Schedules, standings, and latest resultsof all my favorite sports teams!</p>
             </div>
 
             {teamsConfig.length === 0 ? (
@@ -159,7 +164,7 @@ export default function TeamsPage() {
                     league={team.league}
                     leagueSub={team.leagueSub}
                     icon={team.icon}
-                    data={teams[team.id] || { record: '', standing: '', lastResult: '', nextFixture: '' }}
+                    data={teams[team.id] ?? EMPTY_TEAM_DATA}
                     loading={loading}
                     error={errors[team.id]}
                     onRetry={() => retryTeam(team.id)}

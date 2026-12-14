@@ -74,13 +74,35 @@ html {
   width: 100%;
 }
 
+/*
+ * Color-splash background: blurred watercolor blobs (body::before) under a
+ * paper-grain texture (body::after). Colors are tokens so each theme can tune
+ * strength: pastel washes on light, glowing pools on dark.
+ */
+:root {
+  --page-base: #fffaf3;
+  --splash-pink: rgba(255, 64, 150, 0.42);
+  --splash-orange: rgba(255, 140, 30, 0.45);
+  --splash-yellow: rgba(255, 214, 60, 0.50);
+  --splash-green: rgba(80, 210, 110, 0.36);
+  --splash-teal: rgba(30, 190, 190, 0.32);
+  --splash-violet: rgba(150, 100, 255, 0.28);
+  --grain-opacity: 0.10;
+}
+
+html[data-theme="dark"] {
+  --page-base: #0b0a0d;
+  --splash-pink: rgba(255, 50, 140, 0.20);
+  --splash-orange: rgba(255, 130, 20, 0.22);
+  --splash-yellow: rgba(255, 200, 40, 0.14);
+  --splash-green: rgba(60, 200, 100, 0.15);
+  --splash-teal: rgba(20, 180, 190, 0.16);
+  --splash-violet: rgba(140, 90, 255, 0.18);
+  --grain-opacity: 0.06;
+}
+
 body {
-  background:
-    radial-gradient(ellipse at 15% 0%, rgba(249, 115, 22, 0.10) 0%, transparent 50%),
-    radial-gradient(ellipse at 85% 15%, rgba(251, 191, 36, 0.08) 0%, transparent 45%),
-    radial-gradient(ellipse at 50% 80%, rgba(249, 115, 22, 0.06) 0%, transparent 50%),
-    linear-gradient(180deg, #ffffff 0%, #fef7ed 50%, #fff4e6 100%);
-  background-attachment: fixed;
+  background-color: var(--page-base);
 
   color: var(--text-primary);
   line-height: 1.65;
@@ -93,37 +115,48 @@ body {
   transition: background 220ms ease, color 220ms ease;
 }
 
+/* Watercolor blobs. Oversized (inset: -15%) so the drift never shows an edge. */
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
-
+  inset: -15%;
   background:
-    radial-gradient(circle at 25% 50%, rgba(249, 115, 22, 0.06) 0%, transparent 55%),
-    radial-gradient(circle at 75% 75%, rgba(251, 191, 36, 0.05) 0%, transparent 55%);
+    radial-gradient(38% 32% at 14% 16%, var(--splash-pink) 0%, transparent 70%),
+    radial-gradient(34% 30% at 46% 8%, var(--splash-yellow) 0%, transparent 70%),
+    radial-gradient(36% 38% at 86% 14%, var(--splash-green) 0%, transparent 70%),
+    radial-gradient(42% 36% at 72% 54%, var(--splash-orange) 0%, transparent 70%),
+    radial-gradient(34% 34% at 30% 52%, var(--splash-teal) 0%, transparent 70%),
+    radial-gradient(40% 36% at 18% 86%, var(--splash-orange) 0%, transparent 70%),
+    radial-gradient(36% 34% at 58% 92%, var(--splash-pink) 0%, transparent 70%),
+    radial-gradient(30% 30% at 92% 84%, var(--splash-violet) 0%, transparent 70%);
+  filter: blur(48px) saturate(1.15);
   pointer-events: none;
   z-index: 0;
+  will-change: transform;
+  animation: splash-drift 45s ease-in-out infinite alternate;
+}
+
+/* Paper grain so the color reads as watercolor rather than flat gradient */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes splash-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-3%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(2%, -2%, 0) scale(1.02); }
 }
 
 body > * {
   position: relative;
   z-index: 1;
-}
-
-/* Dark mode: rich dark with warm amber glows */
-html[data-theme="dark"] body {
-  background:
-    radial-gradient(ellipse at 10% -5%, rgba(249, 115, 22, 0.18) 0%, transparent 50%),
-    radial-gradient(ellipse at 90% 20%, rgba(217, 119, 6, 0.12) 0%, transparent 45%),
-    radial-gradient(ellipse at 40% 90%, rgba(245, 158, 11, 0.08) 0%, transparent 55%),
-    linear-gradient(180deg, #0c0c0c 0%, #110e09 40%, #0a0a0a 100%);
-  background-attachment: fixed;
-}
-
-html[data-theme="dark"] body::before {
-  background:
-    radial-gradient(circle at 20% 45%, rgba(249, 115, 22, 0.08) 0%, transparent 55%),
-    radial-gradient(circle at 80% 70%, rgba(251, 191, 36, 0.06) 0%, transparent 55%);
 }
 
 /* ============================= */

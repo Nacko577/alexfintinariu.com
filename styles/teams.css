@@ -244,8 +244,9 @@ html:not([data-theme]) .logo-on-dark {
   margin: 0;
   font-weight: 500;
   display: flex;
+  flex-wrap: wrap; /* on phones a status pill drops to its own line instead of squeezing */
   align-items: center;
-  gap: 0;
+  row-gap: 6px;
 }
 
 .league-separator {
@@ -430,6 +431,7 @@ html:not([data-theme]) .logo-on-dark {
 
 .status-pill {
   margin-left: 10px;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.65rem;

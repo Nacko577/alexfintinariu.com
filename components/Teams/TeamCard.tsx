@@ -1,8 +1,9 @@
 'use client';
 
-import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { KeyboardEvent, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import type { Game, GameResult, MiniTable, TeamData } from '@/lib/teamTypes';
+import { TeamLogo, formatCountdown, formatGameDate, formatTime, isGameToday, useHydrated, useNow } from './gameFormat';
 
 interface TeamCardProps {
   teamId: string;
@@ -28,59 +29,6 @@ function streakTone(streak: string) {
   if (streak.startsWith('W')) return 'positive';
   if (streak.startsWith('L')) return 'negative';
   return 'neutral';
-}
-
-// Re-renders every `ms` so countdowns stay current.
-function useNow(ms = 30_000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
-
-export function isGameToday(game: Game | null, now = Date.now()) {
-  return !!game && new Date(game.date).toDateString() === new Date(now).toDateString();
-}
-
-function formatTime(game: Game) {
-  return game.timeTbd ? 'TBD' : new Date(game.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-}
-
-function formatGameDate(game: Game, withTime = true) {
-  const date = new Date(game.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  if (!withTime) return date;
-  return `${date} · ${game.timeTbd ? 'Time TBD' : formatTime(game)}`;
-}
-
-function formatCountdown(game: Game, now: number) {
-  const ms = Date.parse(game.date) - now;
-  if (ms <= 0) return 'Starting soon';
-  const mins = Math.floor(ms / 60_000);
-  const days = Math.floor(mins / 1440);
-  const hours = Math.floor((mins % 1440) / 60);
-  if (game.timeTbd || days >= 7) return `in ${Math.max(days, 1)}d`;
-  if (days > 0) return `in ${days}d ${hours}h`;
-  if (hours > 0) return `in ${hours}h ${mins % 60}m`;
-  return `in ${mins}m`;
-}
-
-// Renders the dark-background variant too when there is one; CSS shows the one matching the theme.
-function TeamLogo({ src, srcDark }: { src?: string; srcDark?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return null;
-  /* eslint-disable @next/next/no-img-element -- remote logos, tiny, no optimization needed */
-  if (!srcDark) {
-    return <img src={src} alt="" className="opp-logo" loading="lazy" onError={() => setFailed(true)} />;
-  }
-  return (
-    <>
-      <img src={src} alt="" className="opp-logo logo-on-light" loading="lazy" onError={() => setFailed(true)} />
-      <img src={srcDark} alt="" className="opp-logo logo-on-dark" loading="lazy" onError={() => setFailed(true)} />
-    </>
-  );
-  /* eslint-enable @next/next/no-img-element */
 }
 
 function Matchup({ game, full = false }: { game: Game; full?: boolean }) {
@@ -200,6 +148,8 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
   const tabsId = useId();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const now = useNow();
+  // Times/countdowns use the visitor's timezone: render them only after hydration.
+  const hydrated = useHydrated();
   const hasError = error?.hasError && !loading;
   const busy = loading || refreshing;
 
@@ -214,7 +164,7 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
   // Determine if this team uses points (soccer) or streak (US sports)
   const showPoints = teamId === 'manchester-united';
   const { lastGame, liveGame, nextGame } = data;
-  const gameDay = !liveGame && isGameToday(nextGame, now);
+  const gameDay = hydrated && !liveGame && isGameToday(nextGame, now);
 
   // Only offer tabs that have something to show.
   const tabs: { id: TabId; label: string }[] = [
@@ -442,7 +392,7 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
                         <Score game={lastGame} />
                       </span>
                     </span>
-                    <span className="result-sub">{formatGameDate(lastGame, false)}</span>
+                    <span className="result-sub">{hydrated ? formatGameDate(lastGame, false) : '\u00a0'}</span>
                   </>
                 ) : (
                   <span className="result-value">{hasError ? 'Unable to load' : 'No recent result'}</span>
@@ -462,9 +412,9 @@ export default function TeamCard({ teamId, name, league, leagueSub, icon, data, 
                   <>
                     <span className="result-value game-line">
                       <Matchup game={nextGame} full />
-                      <span className="countdown-pill">{formatCountdown(nextGame, now)}</span>
+                      {hydrated && <span className="countdown-pill">{formatCountdown(nextGame, now)}</span>}
                     </span>
-                    <span className="result-sub">{formatGameDate(nextGame)}</span>
+                    <span className="result-sub">{hydrated ? formatGameDate(nextGame) : '\u00a0'}</span>
                   </>
                 ) : (
                   <span className="result-value">{hasError ? 'Unable to load' : 'No upcoming game'}</span>

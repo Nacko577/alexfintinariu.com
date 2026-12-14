@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+// football-data.org identifies a season by its start year (2026 = 2026-27).
+// The PL season starts in August, so roll over on Jul 1.
+function currentSeason(d = new Date()) {
+  return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1;
+}
+
 export async function GET() {
   const apiKey = process.env.FOOTBALL_API_KEY;
 
@@ -13,15 +19,17 @@ export async function GET() {
     );
   }
 
+  const season = currentSeason();
+
   try {
     const [matchesRes, standingsRes] = await Promise.all([
-      fetch('https://api.football-data.org/v4/teams/66/matches?competitions=PL&season=2025&limit=38', {
+      fetch(`https://api.football-data.org/v4/teams/66/matches?competitions=PL&season=${season}&limit=38`, {
         headers: {
           'X-Auth-Token': apiKey,
         },
         cache: 'no-store',
       }),
-      fetch('https://api.football-data.org/v4/competitions/PL/standings?season=2025', {
+      fetch(`https://api.football-data.org/v4/competitions/PL/standings?season=${season}`, {
         headers: {
           'X-Auth-Token': apiKey,
         },

@@ -9,17 +9,11 @@ const ESPN_WEB = "https://site.web.api.espn.com/apis/v2";
 
 const LAKERS_ABBR = "LAL";
 
-function fmtYYYYMMDD(d: Date) {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}${mm}${dd}`;
-}
-
-function addDays(d: Date, days: number) {
-  const x = new Date(d);
-  x.setDate(x.getDate() + days);
-  return x;
+// Schedule endpoint returns score as { value, displayValue }; scoreboard returned a string.
+function parseScore(score: any): number | null {
+  if (score == null) return null;
+  const n = Number(typeof score === "object" ? score.value ?? score.displayValue : score);
+  return Number.isFinite(n) ? n : null;
 }
 
 function isLakersInEvent(ev: any) {
@@ -49,8 +43,8 @@ function parseEvent(ev: any) {
     awayTeam: away?.team?.displayName,
     homeAbbr: home?.team?.abbreviation,
     awayAbbr: away?.team?.abbreviation,
-    homeScore: home?.score != null ? Number(home.score) : null,
-    awayScore: away?.score != null ? Number(away.score) : null,
+    homeScore: parseScore(home?.score),
+    awayScore: parseScore(away?.score),
   };
 }
 
@@ -90,12 +84,9 @@ export async function GET() {
     // type=0 level=0 is a commonly used “overall” view.
     const standingsUrl = `${ESPN_WEB}/sports/basketball/nba/standings?type=0&level=0`;
 
-    // 2) Scoreboard for a date range around "today" to get last+next
-    // (range makes it robust even if Lakers didn’t play today)
-    const today = new Date();
-    const from = fmtYYYYMMDD(addDays(today, -14));
-    const to = fmtYYYYMMDD(addDays(today, 14));
-    const scoreboardUrl = `${ESPN_SITE}/sports/basketball/nba/scoreboard?dates=${from}-${to}&limit=500`;
+    // 2) Full team schedule to get last+next game.
+    // (ESPN's scoreboard no longer accepts date ranges — it returns 400 "Failed to get events endpoint.")
+    const scoreboardUrl = `${ESPN_SITE}/sports/basketball/nba/teams/${LAKERS_ABBR.toLowerCase()}/schedule`;
 
     const [standingsRes, scoreboardRes] = await Promise.all([
       fetch(standingsUrl, { cache: "no-store" }),
@@ -113,7 +104,7 @@ export async function GET() {
     if (!scoreboardRes.ok) {
       const t = await scoreboardRes.text();
       return NextResponse.json(
-        { error: `ESPN scoreboard error: ${scoreboardRes.status} - ${t}` },
+        { error: `ESPN schedule error: ${scoreboardRes.status} - ${t}` },
         { status: scoreboardRes.status }
       );
     }

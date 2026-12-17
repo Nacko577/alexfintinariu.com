@@ -1,19 +1,23 @@
 'use client';
 
-// Pill bar under the hero linking to the home-page sections. Sticks below the header while
-// scrolling and highlights the section currently being read.
+// Links to the home-page sections. Shown as a pill under the hero (SectionNav), and inside the
+// header once that pill has scrolled away (see Header), highlighting the section being read.
 import { useEffect, useState } from 'react';
 
-const SECTIONS = [
+export const SECTIONS = [
   { id: 'experience', label: 'Experience' },
   { id: 'education', label: 'Education' },
   { id: 'projects', label: 'Projects' },
 ];
 
-export default function SectionNav() {
+export const SECTION_NAV_ID = 'section-nav';
+
+/** Id of the section currently being read, or null (e.g. still in the hero). */
+export function useActiveSection(enabled = true) {
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const visible = new Set<string>();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -21,7 +25,6 @@ export default function SectionNav() {
           if (e.isIntersecting) visible.add(e.target.id);
           else visible.delete(e.target.id);
         }
-        // First section (in page order) crossing the reading line; none while still in the hero.
         setActive(SECTIONS.find((s) => visible.has(s.id))?.id ?? null);
       },
       // A thin "reading line" ~35% down the viewport: a section is current while it crosses it.
@@ -32,21 +35,35 @@ export default function SectionNav() {
       if (el) observer.observe(el);
     }
     return () => observer.disconnect();
-  }, []);
+  }, [enabled]);
 
+  return active;
+}
+
+export function SectionLinks({ active }: { active: string | null }) {
   return (
-    <nav className="section-nav container" aria-label="Page sections">
+    <>
+      {SECTIONS.map((s) => (
+        <a
+          key={s.id}
+          href={`#${s.id}`}
+          className={`section-chip ${active === s.id ? 'active' : ''}`}
+          aria-current={active === s.id ? 'location' : undefined}
+        >
+          {s.label}
+        </a>
+      ))}
+    </>
+  );
+}
+
+/** The pill under the hero. Scrolls with the page; the header takes over once it's gone. */
+export default function SectionNav() {
+  const active = useActiveSection();
+  return (
+    <nav id={SECTION_NAV_ID} className="section-nav container" aria-label="Page sections">
       <div className="section-bar">
-        {SECTIONS.map((s) => (
-          <a
-            key={s.id}
-            href={`#${s.id}`}
-            className={`section-chip ${active === s.id ? 'active' : ''}`}
-            aria-current={active === s.id ? 'location' : undefined}
-          >
-            {s.label}
-          </a>
-        ))}
+        <SectionLinks active={active} />
       </div>
     </nav>
   );

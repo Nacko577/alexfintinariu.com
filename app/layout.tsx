@@ -9,7 +9,7 @@ const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
   (process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://alexfintinariu.com");
+    : "https://www.fintinariualex.com");
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

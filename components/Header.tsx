@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { SECTION_NAV_ID, SectionLinks, useActiveSection } from './SectionNav';
 
 type Theme = 'light' | 'dark';
 
@@ -16,8 +18,33 @@ function applyTheme(theme: Theme) {
     ?.setAttribute('content', theme === 'light' ? '#fffaf3' : '#0b0a0d');
 }
 
+// Space taken by the fixed header; the in-page section pill counts as "gone" once it slides under it.
+const HEADER_OFFSET_PX = 90;
+
+/** True once the section pill under the hero has scrolled up out of view. */
+function usePastSectionNav(enabled: boolean) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (!enabled) return setPast(false);
+    const el = document.getElementById(SECTION_NAV_ID);
+    if (!el) return;
+    // Hand over as soon as the pill starts sliding under the header (not fully visible + above it),
+    // so the links are never half-hidden behind the header.
+    const observer = new IntersectionObserver(
+      ([e]) => setPast(e.intersectionRatio < 1 && e.boundingClientRect.top < HEADER_OFFSET_PX),
+      { rootMargin: `-${HEADER_OFFSET_PX}px 0px 0px 0px`, threshold: [0, 1] }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [enabled]);
+  return past;
+}
+
 export default function Header() {
   const pathname = usePathname();
+  const isHome = pathname === '/';
+  const showSections = usePastSectionNav(isHome);
+  const activeSection = useActiveSection(isHome);
 
   const toggleTheme = () => {
     const next: Theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
@@ -39,9 +66,20 @@ export default function Header() {
   };
 
   return (
-    <header className="site-header">
+    <header className={`site-header ${showSections ? 'has-sections' : ''}`}>
       <div className="container">
         <Link href="/" className="site-title">alex.</Link>
+
+        {/* Home page: section links move into the header once the pill under the hero scrolls away */}
+        {isHome && (
+          <nav
+            className={`header-sections ${showSections ? 'visible' : ''}`}
+            aria-label="Page sections"
+            aria-hidden={!showSections}
+          >
+            <SectionLinks active={activeSection} />
+          </nav>
+        )}
 
         <nav className="main-nav" aria-label="Main">
           {navLink('/', 'Home')}

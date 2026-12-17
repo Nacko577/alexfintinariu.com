@@ -88,7 +88,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* clip, not hidden: "hidden" turns html/body into scroll containers, which silently
-     breaks position: sticky (the header and the section nav). */
+     breaks position: sticky (the header). */
   overflow-x: clip;
   width: 100%;
 }
@@ -872,13 +872,9 @@ a.teaser-row:hover {
 /* Section nav (under the hero)  */
 /* ============================= */
 
-/* Sticks just below the header: header bottom (~82px) + 12px gap */
+/* In-page pill under the hero (scrolls with the page; the header takes over once it's gone) */
 .section-nav {
-  position: sticky;
-  top: 94px;
-  z-index: 90;
   margin-top: 24px;
-  pointer-events: none; /* only the pill itself is clickable, not the full-width row */
 }
 
 .section-bar {
@@ -925,23 +921,70 @@ a.teaser-row:hover {
   background: var(--accent-gradient);
 }
 
-/* Anchor jumps land below the header + section bar */
+/* Section links inside the header (home page, after scrolling past the pill) */
+.header-sections {
+  display: flex;
+  gap: 2px;
+  margin: 0 auto;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 200ms ease, transform 200ms ease, visibility 0s linear 200ms;
+}
+
+.header-sections.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.header-sections .section-chip {
+  padding: 7px 12px;
+}
+
+/* Anchor jumps land below the header */
 #experience,
 #education,
 #projects {
-  scroll-margin-top: 152px;
+  scroll-margin-top: 104px;
 }
 
 @media (max-width: 768px) {
   .section-nav {
-    top: 79px; /* smaller header on phones (bottom ~67px) + 12px gap */
     margin-top: 16px;
+  }
+
+  /* No room in the header row on phones: the links get their own row inside the same bar */
+  .site-header .container {
+    flex-wrap: wrap;
+  }
+
+  .header-sections {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+    margin: 0;
+  }
+
+  .header-sections:not(.visible) {
+    display: none;
+  }
+
+  .header-sections .section-chip {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+
+  /* Two rows don't suit a full pill shape */
+  .site-header.has-sections .container {
+    border-radius: 24px;
   }
 
   #experience,
   #education,
   #projects {
-    scroll-margin-top: 134px;
+    scroll-margin-top: 128px;
   }
 }
 

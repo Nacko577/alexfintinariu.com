@@ -66,12 +66,17 @@ export const EMPTY_TEAM_DATA: TeamData = {
   offseason: false,
 };
 
+const MAX_LIVE_MS = 6 * 3600_000;
+
 // Shared post-processing: split games into past / live / upcoming.
 export function summarizeGames(games: Game[], now = Date.now()) {
   const past = games
     .filter((g) => g.state === 'post')
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  const liveGame = games.find((g) => g.state === 'in') ?? null;
+  // Sanity check: no game in these leagues runs 6 hours, so an "in progress" game that started
+  // longer ago than that is stale data (it ended); never show it as live.
+  const liveGame =
+    games.find((g) => g.state === 'in' && now - Date.parse(g.date) < MAX_LIVE_MS) ?? null;
   const upcoming = games
     .filter((g) => g.state === 'pre' && Date.parse(g.date) > now - 6 * 3600_000)
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
